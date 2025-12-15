@@ -1,0 +1,106 @@
+version: '3.8'
+
+services:
+  # Next.js Web Application
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.web
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - CONVEX_URL=${CONVEX_URL:-http://convex:3210}
+      - NEXT_PUBLIC_CONVEX_URL=${NEXT_PUBLIC_CONVEX_URL:-http://localhost:3210}
+    env_file:
+      - .env.local
+    depends_on:
+      - convex
+      - qwen-model
+    networks:
+      - app-network
+    restart: unless-stopped
+    volumes:
+      - ./apps/web:/app/apps/web:ro
+
+  # Convex Server
+  convex:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.convex
+    ports:
+      - "3210:3210"
+    environment:
+      - NODE_ENV=production
+      - CONVEX_PORT=3210
+      - CONVEX_HOST=0.0.0.0
+    env_file:
+      - .env.convex
+      - .env.local
+    volumes:
+      - convex-data:/app/convex
+      - .:/app:ro
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # Mock Qwen-480B Model Container
+  qwen-model:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.qwen
+    ports:
+      - "8080:8080"
+    environment:
+      - MODEL_NAME=qwen-480b
+      - MODEL_TYPE=mock
+    networks:
+      - app-network
+    restart: unless-stopped
+    volumes:
+      - qwen-data:/data
+
+  # Optional: Redis for caching (development)
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - app-network
+    restart: unless-stopped
+    profiles:
+      - dev
+
+  # Optional: PostgreSQL for data persistence (production)
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: multi_tenant_ai
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    networks:
+      - app-network
+    restart: unless-stopped
+    profiles:
+      - production
+
+volumes:
+  convex-data:
+    driver: local
+  qwen-data:
+    driver: local
+  redis-data:
+    driver: local
+  postgres-data:
+    driver: local
+
+networks:
+  app-network:
+    driver: bridge

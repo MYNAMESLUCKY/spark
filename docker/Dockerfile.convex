@@ -1,0 +1,39 @@
+FROM node:18-alpine AS deps
+WORKDIR /app
+
+# Copy package files
+COPY package*.json ./
+COPY apps/web/package*.json ./apps/web/
+COPY packages/shared/package*.json ./packages/shared/
+
+# Install dependencies
+RUN npm ci --only=production
+
+# Production stage for Convex server
+FROM node:18-alpine AS runner
+WORKDIR /app
+
+ENV NODE_ENV production
+
+# Install dumb-init for proper signal handling
+RUN apk add --no-cache dumb-init
+
+# Create non-root user
+RUN addgroup --system --gid 1001 nodejs
+RUN adduser --system --uid 1001 convex
+
+# Copy source code and dependencies
+COPY --chown=convex:nodejs . .
+
+# Copy production dependencies
+COPY --from=deps --chown=convex:nodejs /app/node_modules ./node_modules
+
+USER convex
+
+EXPOSE 3210
+
+ENV CONVEX_PORT 3210
+ENV CONVEX_HOST 0.0.0.0
+
+ENTRYPOINT ["dumb-init", "--"]
+CMD ["npx", "convex", "dev", "--configure", "new", "--env-file", ".env.convex"]

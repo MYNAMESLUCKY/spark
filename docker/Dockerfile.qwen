@@ -1,0 +1,19 @@
+# Mock Qwen-480B container - replace with actual implementation
+FROM nginx:alpine
+
+# Mock placeholder container for Qwen-480B model
+# In production, replace with:
+# - Actual model serving container
+# - GPU-enabled container with model weights
+# - Proper model API endpoints
+
+# Copy mock API configuration
+RUN echo "Qwen-480B Mock Server" > /usr/share/nginx/html/index.html
+
+EXPOSE 8080
+
+# Health check for the mock container
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:8080/health || exit 1
+
+CMD ["nginx", "-g", "daemon off;"]

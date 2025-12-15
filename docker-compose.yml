@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  agent-service:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      NODE_ENV: development
+      LOG_LEVEL: info
+      PREFER_LOCAL_MODEL: "false"
+      MODEL_TIMEOUT_MS: 30000
+      AUDIT_LOG_ENABLED: "true"
+    volumes:
+      - ./dist:/app/dist
+    networks:
+      - agent-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+  # Optional: Local Qwen model service (for production, you would use your own image)
+  # qwen-service:
+  #   image: qwen-480b:latest
+  #   ports:
+  #     - "8000:8000"
+  #   environment:
+  #     MODEL_NAME: qwen-480b
+  #     GPU_MEMORY: "40GB"
+  #   networks:
+  #     - agent-network
+
+networks:
+  agent-network:
+    driver: bridge
